@@ -10,6 +10,7 @@ import DisplayFilePath from '@antfu/design/components/Display/DisplayFilePath.vu
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { computed, inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { isDark as defaultIsDark, isDarkKey } from '../../state/dark'
+import { treeDisplay } from '../../state/display-options'
 import { fileListLayout } from '../../state/file-list'
 import CriticalMark from './CriticalMark.vue'
 import DiffStats from './DiffStats.vue'
@@ -22,6 +23,7 @@ import { reviewStatus } from './review-status'
 import ReviewCheckbox from './ReviewCheckbox.vue'
 import { isTestFile } from './test-files'
 import TestMark from './TestMark.vue'
+import TreeFileIcon from './TreeFileIcon.vue'
 
 const props = defineProps<{
   open: boolean
@@ -66,17 +68,21 @@ const rows = computed(() => buildDrawerRows(
   fileListLayout.value,
   collapsedGroups.value,
   !!props.hasDescription,
+  treeDisplay.value.flattenEmptyDirectories,
 ))
+
+const ROW_HEIGHTS = { compact: 26, default: 30, relaxed: 36 }
 
 const scrollElRef = useTemplateRef<HTMLDivElement>('scrollEl')
 const virtualizer = useVirtualizer(computed(() => {
   // Read `scrollElRef.value` synchronously so Vue re-runs this computed when the
   // drawer's `<aside v-if="open">` mounts and attaches the scroll container.
   const scrollElement = scrollElRef.value
+  const rowHeight = ROW_HEIGHTS[treeDisplay.value.density]
   return {
     count: rows.value.length,
     getScrollElement: () => scrollElement,
-    estimateSize: index => rows.value[index]?.type === 'group' ? 36 : 30,
+    estimateSize: index => rows.value[index]?.type === 'group' ? 36 : rowHeight,
     initialRect: { width: 336, height: 700 },
     overscan: 15,
   }
@@ -156,6 +162,9 @@ watch(() => props.open, (isOpen) => {
     unlockBodyScroll()
   }
 }, { immediate: true })
+
+// The virtualizer keeps the sizes it estimated until told otherwise.
+watch(() => treeDisplay.value.density, () => virtualizer.value.measure())
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
@@ -311,11 +320,12 @@ onBeforeUnmount(() => {
                     :title="reviewStatus(store, entry.row.file) === 'changed' ? $t('file.changedSinceReviewed') : entry.row.file.path"
                     @click="onSelectFile(entry.row)"
                   >
-                    <DisplayFilePath :path="entry.row.name" :dim="fileListLayout === 'list'" class="min-w-0 flex-1" />
+                    <TreeFileIcon :path="entry.row.file.path" />
+                    <DisplayFilePath :path="entry.row.name" :dim="fileListLayout === 'list'" :icon="treeDisplay.icons === 'catppuccin'" class="min-w-0 flex-1" />
                     <TestMark v-if="isTestFile(entry.row.file.path)" class="shrink-0 text-sm" />
                     <CriticalMark v-if="fileIsCritical(entry.row.notes)" class="shrink-0 text-sm" />
                     <DiffStats :additions="entry.row.file.additions" :deletions="entry.row.file.deletions" class="shrink-0" />
-                    <FileStatus :status="entry.row.file.status" class="shrink-0" />
+                    <FileStatus v-if="treeDisplay.showGitStatus" :status="entry.row.file.status" class="shrink-0" />
                   </button>
                 </div>
 

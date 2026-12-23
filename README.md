@@ -21,6 +21,20 @@ You can optionally install userscript to enhance the GitHub interface with pulls
 
 Go to [pulls.review](https://pulls.review/) and scroll down to the GitHub section to install the userscript.
 
+## Display options
+
+Settings has a tab each for the diff and the file tree, plus fonts under Appearance. They cover what `@pierre/diffs` and `@pierre/trees` offer: inline change granularity, change indicators, hunk separators, GitHub's own change colors, line hover, context expansion, hiding whitespace changes, tree density, folder state, filter, sticky folders and icon sets. The defaults keep the original look, and everything is stored in your browser only.
+
+## Self-host
+
+The site is static files. Set the origin you serve it from at build time, so the userscript and the bookmarklet point at your copy:
+
+```sh
+PR_SITE_ORIGIN=https://review.example.com pnpm -F @pulls.review/app run build
+```
+
+Serve `packages/app/dist`, with `index.html` for any path that is not a file.
+
 ## Analyze pull requests from CI (Experimental)
 
 Instead of each reviewer spending their own model key, let a workflow analyze every pull request once and post the result as a PR comment. pulls.review picks the comment up automatically for everyone who opens the PR there. Re-runs on an unchanged PR skip the model call.

@@ -14,6 +14,7 @@ import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { siteOrigin } from './site-origin'
 
 export function formatDate(date: Date): string {
   const year = date.getFullYear()
@@ -38,19 +39,19 @@ export async function buildUserscript() {
   const source = `
 // ==UserScript==
 // @name         pulls.review for GitHub Pull Requests
-// @namespace    https://pulls.review
+// @namespace    ${siteOrigin}
 // @version      ${version}
 // @description  Adds a pulls.review-powered review drawer to GitHub pull request pages
 // @author       antfu
 // @match        https://github.com/*
 // @icon         https://github.com/favicon.ico
-// @require      https://pulls.review/embed/diffs-embed.js?${sha}
+// @require      ${siteOrigin}/embed/diffs-embed.js?${sha}
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://pulls.review/pulls-review-github.user.js
-// @downloadURL  https://pulls.review/pulls-review-github.user.js
+// @updateURL    ${siteOrigin}/pulls-review-github.user.js
+// @downloadURL  ${siteOrigin}/pulls-review-github.user.js
 // @supportURL   https://github.com/antfu/pulls.review/issues
-// @homepageURL  https://pulls.review
+// @homepageURL  ${siteOrigin}
 // ==/UserScript==
 
 ;(() => {

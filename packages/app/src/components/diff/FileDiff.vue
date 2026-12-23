@@ -11,16 +11,18 @@ import { useIntersectionObserver } from '@vueuse/core'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { autoFetchFullFile } from '../../state/auto-fetch-full-file'
 import { isDark as globalIsDark, isDarkKey } from '../../state/dark'
+import { diffDisplay, fontDisplay } from '../../state/display-options'
 import { syntaxTheme } from '../../state/syntax-theme'
 import { wrapLines } from '../../state/wrap-lines'
 import { buildChatQuote, chatDraftKey } from '../chat/chat-quotes'
 import AnalysisNoteCard from './AnalysisNoteCard.vue'
 import CommentComposer from './CommentComposer.vue'
 import CriticalMark from './CriticalMark.vue'
+import { pierreDisplayOptions, pierreMetrics } from './diff-display'
 import { diffVirtualizerKey } from './diff-virtualizer'
 import DiffStats from './DiffStats.vue'
 import { fileCollapseKey } from './file-collapse'
-import { buildFileDiff, needsFullFileToHighlight } from './file-diff-input'
+import { buildFileDiff, needsFullFileToHighlight, withoutWhitespaceChanges } from './file-diff-input'
 import FileStatus from './FileStatus.vue'
 import { fileIsCritical } from './group-utils'
 import { isNoisyFile } from './noisy-files'
@@ -120,27 +122,22 @@ async function loadDiffFiles(): Promise<FileDiffLoadedFiles> {
   }
 }
 
-const fileDiff = computed(() => {
-  if (collapsed.value || props.file.isBinary)
-    return
-  return buildFileDiff(props.file, fullFileLoaded.value
-    ? { old: fullOldContent.value, new: fullNewContent.value }
-    : undefined)
-})
-
 // Loads the full file once the diff nears the viewport: a patch alone can't give correct
-// highlighting (see `needsFullFileToHighlight`). Loads are cached per sha and path.
+// highlighting (see `needsFullFileToHighlight`), and hiding whitespace changes re-diffs
+// the full contents. Loads are cached per sha and path.
 const nearViewport = ref(false)
 const { stop: stopFullFilePreload } = useIntersectionObserver(containerRef, ([entry]) => {
   nearViewport.value = !!entry?.isIntersecting
 }, { rootMargin: '600px 0px' })
 
-watch([nearViewport, autoFetchFullFile], ([near, enabled]) => {
-  if (!near || !enabled)
+watch([nearViewport, autoFetchFullFile, () => diffDisplay.value.hideWhitespace], ([near, highlight, hideWhitespace]) => {
+  if (!near || !canLoadFullFile.value)
     return
-  stopFullFilePreload()
-  if (canLoadFullFile.value && needsFullFileToHighlight(props.file))
+  const bothSides = props.file.status !== 'added' && props.file.status !== 'removed'
+  if ((hideWhitespace && bothSides) || (highlight && needsFullFileToHighlight(props.file))) {
+    stopFullFilePreload()
     loadFullFile()
+  }
 })
 
 // Container width, tracked for `effectiveLayout` below - a `ResizeObserver` rather than
@@ -180,6 +177,23 @@ const visibleThreads = computed(() => {
 
 const resolvedCount = computed(() =>
   reviews.value?.threads.filter(thread => thread.path === props.file.path && thread.resolved === true).length ?? 0)
+
+// Lines a comment thread or an analysis note sits on, which hiding whitespace must not take.
+const anchoredLines = computed(() => [
+  ...visibleThreads.value.map(thread => ({ side: thread.side, line: thread.line! })),
+  ...(props.notes ?? []).flatMap(note => note.anchor ? [note.anchor] : []),
+])
+
+const fileDiff = computed(() => {
+  if (collapsed.value || props.file.isBinary)
+    return
+  const contents = fullFileLoaded.value ? { old: fullOldContent.value, new: fullNewContent.value } : undefined
+  const diff = buildFileDiff(props.file, contents)
+  return diff && contents && diffDisplay.value.hideWhitespace
+    ? withoutWhitespaceChanges(diff, contents, anchoredLines.value)
+    : diff
+})
+const onlyWhitespace = computed(() => diffDisplay.value.hideWhitespace && fullFileLoaded.value && props.file.hunks.length > 0 && fileDiff.value?.hunks.length === 0)
 
 const draftTarget = ref<ReviewDraftTarget>()
 const draftBusy = ref(false)
@@ -290,6 +304,7 @@ const effectiveLayout = computed<'split' | 'unified'>(() => {
 })
 
 const pierreOptions = computed((): FileDiffOptions<undefined, undefined> => ({
+  ...pierreDisplayOptions(diffDisplay.value, !!props.store.fileContent),
   diffStyle: effectiveLayout.value,
   overflow: wrapLines.value ? 'wrap' : 'scroll',
   preferredHighlighter: 'highlights',
@@ -315,6 +330,8 @@ const pierreOptions = computed((): FileDiffOptions<undefined, undefined> => ({
     : {}),
 }))
 
+const metrics = computed(() => pierreMetrics(diffDisplay.value, fontDisplay.value))
+
 function mount() {
   // Recreated on every render rather than reused + `setOptions()`: switching `diffStyle`
   // (unified/split) on an existing instance left stale, un-columned DOM behind. `cleanUp()`
@@ -333,7 +350,7 @@ function mount() {
   // `themeType`: defaults to `'system'` (OS-level `prefers-color-scheme`) otherwise,
   // ignoring our own dark-mode toggle entirely - pin it to the app's actual state.
   instance = virtualizer
-    ? new VirtualizedFileDiff(pierreOptions.value, virtualizer, undefined, undefined, render)
+    ? new VirtualizedFileDiff(pierreOptions.value, virtualizer, metrics.value, undefined, render)
     : new PierreFileDiff(pierreOptions.value, undefined, render)
 
   render()
@@ -353,7 +370,7 @@ onMounted(mount)
 onBeforeUnmount(() => instance?.cleanUp())
 
 watch(
-  collapsed,
+  [collapsed, () => JSON.stringify(metrics.value)],
   () => mount(),
   { flush: 'post' },
 )
@@ -418,7 +435,11 @@ defineExpose({
 </script>
 
 <template>
-  <div class="sticky top-[calc(var(--diffs-header-height)-1px)] z-file-diff-header mt-2 bg-base">
+  <div
+    class="z-file-diff-header bg-base"
+    :class="diffDisplay.stickyHeader ? 'sticky top-[calc(var(--diffs-header-height)-1px)]' : 'relative'"
+    :style="{ marginTop: `${diffDisplay.fileGap}px` }"
+  >
     <header
       :id="`file-${file.sha}`"
       ref="header"
@@ -486,7 +507,10 @@ defineExpose({
     <div v-else-if="file.truncated && !fullFileLoaded" class="p-4 text-sm op-fade">
       {{ $t('file.tooLarge') }}
     </div>
-    <div v-else ref="container" :class="status === 'changed' ? 'mb--2' : 'my--2'">
+    <div v-if="onlyWhitespace" class="p-4 text-sm op-fade">
+      {{ $t('file.onlyWhitespace') }}
+    </div>
+    <div v-if="!file.isBinary && (!file.truncated || fullFileLoaded)" v-show="!onlyWhitespace" ref="container" :class="status === 'changed' ? 'mb--2' : 'my--2'">
       <!--
         Light-DOM children projected into pierre's shadow-DOM annotation rows via
         named slots (`annotation-<side>-<line>`), mirroring the library's own

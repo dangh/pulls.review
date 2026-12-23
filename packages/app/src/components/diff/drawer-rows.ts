@@ -48,9 +48,10 @@ function appendGroupFiles(
   group: ResolvedGroupWithChildren,
   layout: FileListLayout,
   baseDepth: number,
+  flatten: boolean,
   parentKey?: string,
 ) {
-  for (const row of fileRows(group.files, group.missing, layout)) {
+  for (const row of fileRows(group.files, group.missing, layout, { flatten })) {
     if (row.type === 'folder') {
       rows.push({
         key: `${group.key}:${row.key}`,
@@ -94,6 +95,7 @@ export function buildDrawerRows(
   layout: FileListLayout,
   collapsedGroups: ReadonlySet<string>,
   hasDescription: boolean,
+  flatten = true,
 ): DrawerRow[] {
   const rows: DrawerRow[] = []
 
@@ -115,7 +117,7 @@ export function buildDrawerRows(
     if (collapsed)
       continue
 
-    appendGroupFiles(rows, group, layout, 0)
+    appendGroupFiles(rows, group, layout, 0, flatten)
 
     for (const child of group.children) {
       const childAsGroup: ResolvedGroupWithChildren = { ...child, children: [] }
@@ -132,7 +134,7 @@ export function buildDrawerRows(
       })
 
       if (!childCollapsed)
-        appendGroupFiles(rows, childAsGroup, layout, 1, group.key)
+        appendGroupFiles(rows, childAsGroup, layout, 1, flatten, group.key)
     }
   }
 

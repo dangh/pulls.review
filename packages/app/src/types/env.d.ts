@@ -20,6 +20,8 @@ interface ImportMetaEnv {
    * local git diff. Same truthiness-only testing rule as `PR_LLM`.
    */
   readonly PR_LOCAL: boolean
+  /** Origin the site is served from, `https://pulls.review` unless the build sets another. See `scripts/site-origin.ts`. */
+  readonly PR_SITE_ORIGIN: string
   /** Short git sha the embed bundle was built from; only defined by `vite.config.embed.ts`. */
   readonly PR_EMBED_SHA: string | undefined
 }

@@ -2,7 +2,7 @@ import type { FileDiffMetadata } from '@pierre/diffs'
 import type { FileChange } from '@pulls.review/core/types'
 import { getSharedHighlighter, renderDiffWithHighlighter } from '@pierre/diffs'
 import { describe, expect, it } from 'vitest'
-import { buildFileDiff, needsFullFileToHighlight } from './file-diff-input'
+import { buildFileDiff, needsFullFileToHighlight, withoutWhitespaceChanges } from './file-diff-input'
 
 // The only hunk starts on the backtick that *closes* a template literal opened
 // above it, in lines the patch doesn't carry.
@@ -88,5 +88,40 @@ describe('needsFullFileToHighlight', () => {
   it('is false for binary and truncated files', () => {
     expect(needsFullFileToHighlight(fileChange({ isBinary: true }))).toBe(false)
     expect(needsFullFileToHighlight(fileChange({ truncated: true, hunks: [] }))).toBe(false)
+  })
+})
+
+describe('withoutWhitespaceChanges', () => {
+  const context = Array.from({ length: 10 }, (_, i) => `line${i}\n`).join('')
+  const contents = { old: `a\n${context}b\n`, new: `  a\n${context}c\n` }
+  const whitespaceFile: FileChange = {
+    path: 'a.ts',
+    status: 'modified',
+    additions: 2,
+    deletions: 2,
+    isBinary: false,
+    sha: 'sha',
+    hunks: [
+      { header: '@@ -1,2 +1,2 @@', oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, patch: '-a\n+  a\n line0' },
+      { header: '@@ -11,2 +11,2 @@', oldStart: 11, oldLines: 2, newStart: 11, newLines: 2, patch: ' line9\n-b\n+c' },
+    ],
+  }
+  const diff = buildFileDiff(whitespaceFile, contents)!
+
+  it('drops hunks that only changed indentation', () => {
+    expect(diff.hunks).toHaveLength(2)
+    const filtered = withoutWhitespaceChanges(diff, contents, [])
+    expect(filtered.hunks).toHaveLength(1)
+    expect(filtered.hunks[0]!.additionStart).toBeGreaterThan(1)
+    expect(withoutWhitespaceChanges(diff, { old: 'a\n', new: ' a\n' }, []).hunks).toEqual([])
+  })
+
+  it('keeps the full diff when a comment sits on a line it would hide', () => {
+    expect(withoutWhitespaceChanges(diff, contents, [{ side: 'additions', line: 1 }])).toBe(diff)
+    expect(withoutWhitespaceChanges(diff, contents, [{ side: 'additions', line: 12 }])).not.toBe(diff)
+  })
+
+  it('needs both sides', () => {
+    expect(withoutWhitespaceChanges(diff, { new: 'x' }, [])).toBe(diff)
   })
 })

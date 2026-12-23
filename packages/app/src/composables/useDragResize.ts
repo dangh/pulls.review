@@ -1,5 +1,5 @@
-import type { Ref } from 'vue'
-import { ref } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import { ref, toValue } from 'vue'
 
 export interface DragResizeOptions {
   /** The element being resized; a drag starts from its rendered width. */
@@ -10,7 +10,7 @@ export interface DragResizeOptions {
   /** Read once, when a drag starts. */
   max: () => number
   /** The target's edge the handle sits on; dragging away from the target widens it. */
-  edge?: 'left' | 'right'
+  edge?: MaybeRefOrGetter<'left' | 'right'>
 }
 
 /**
@@ -18,11 +18,11 @@ export interface DragResizeOptions {
  * `onPointerDown` to the handle. `resizing` stays true for the length of a drag.
  */
 export function useDragResize({ target, width, min, max, edge = 'right' }: DragResizeOptions) {
-  const direction = edge === 'right' ? 1 : -1
   const resizing = ref(false)
   let startX = 0
   let startWidth = 0
   let maxWidth = 0
+  let direction = 1
 
   function onPointerMove(event: PointerEvent) {
     width.value = Math.round(Math.min(Math.max(startWidth + (event.clientX - startX) * direction, min), maxWidth))
@@ -40,6 +40,7 @@ export function useDragResize({ target, width, min, max, edge = 'right' }: DragR
     // and a since-narrowed window may cap what is.
     startWidth = target()!.getBoundingClientRect().width
     maxWidth = max()
+    direction = toValue(edge) === 'right' ? 1 : -1
     resizing.value = true
     const handle = event.currentTarget as HTMLElement
     handle.setPointerCapture(event.pointerId)

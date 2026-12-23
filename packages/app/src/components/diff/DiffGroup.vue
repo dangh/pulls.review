@@ -9,6 +9,7 @@ import { computed, inject, nextTick, reactive, ref } from 'vue'
 import { scrollToElement, scrollToFile } from '../../composables/scrollToFile'
 import { useDragResize } from '../../composables/useDragResize'
 import { useFitText } from '../../composables/useFitText'
+import { treeDisplay } from '../../state/display-options'
 import { fileListLayout } from '../../state/file-list'
 import { GROUP_ASIDE_MAX_RATIO, GROUP_ASIDE_MIN_WIDTH, groupAsideWidth } from '../../state/group-aside'
 import { showGroupSidebar } from '../../state/group-nav'
@@ -86,9 +87,13 @@ const progress = computed(() => totalFiles.value === 0 ? 1 : reviewedCount.value
 // At `lg` the aside and the diffs sit in a two-column grid. Once the user drags the
 // divider, the aside column takes that width - still capped, so the diffs keep the
 // rest when the window narrows later; until then it's the default 1:4 split.
-const rowStyle = computed(() => groupAsideWidth.value
-  ? { '--group-aside-cols': `min(${groupAsideWidth.value}px, ${GROUP_ASIDE_MAX_RATIO * 100}%) minmax(0, 1fr)` }
-  : undefined)
+const asideOnRight = computed(() => treeDisplay.value.position === 'right')
+const rowStyle = computed(() => {
+  const columns = groupAsideWidth.value
+    ? [`min(${groupAsideWidth.value}px, ${GROUP_ASIDE_MAX_RATIO * 100}%)`, 'minmax(0, 1fr)']
+    : ['1fr', '4fr']
+  return { '--group-aside-cols': (asideOnRight.value ? columns.reverse() : columns).join(' ') }
+})
 
 const rowEl = ref<HTMLElement>()
 const asideEl = ref<HTMLElement>()
@@ -96,6 +101,7 @@ const { resizing: resizingAside, onPointerDown: onResizeDown } = useDragResize({
   target: () => asideEl.value,
   width: groupAsideWidth,
   min: GROUP_ASIDE_MIN_WIDTH,
+  edge: () => asideOnRight.value ? 'left' : 'right',
   // Same bound as the `%` in `rowStyle`, which resolves against the row's content box.
   max: () => {
     const row = rowEl.value!
@@ -176,7 +182,7 @@ function navigateToFile(sha: string) {
     <div
       v-if="!isChapter || (!collapsed && group.files.length)"
       ref="rowEl"
-      class="flex flex-col gap-4 p-3 lg:grid lg:grid-cols-[var(--group-aside-cols,1fr_4fr)]"
+      class="flex flex-col gap-4 p-3 lg:grid lg:grid-cols-[var(--group-aside-cols)]"
       :style="rowStyle"
     >
       <!-- --diffs-header-height is the page's real, measured sticky DiffsHeader height
@@ -184,7 +190,7 @@ function navigateToFile(sha: string) {
       <aside
         ref="asideEl"
         class="top-[calc(var(--diffs-header-height)+10px)] min-w-0 shrink-0 flex-col gap-3 lg:sticky lg:max-h-[calc(100vh-var(--diffs-header-height)-20px)] lg:min-w-70 lg:self-start"
-        :class="isChapter ? 'hidden lg:flex' : 'flex'"
+        :class="[isChapter ? 'hidden lg:flex' : 'flex', asideOnRight && 'lg:order-last']"
       >
         <header v-if="!isChapter" class="w-full flex flex-col bg-base">
           <button
@@ -241,7 +247,7 @@ function navigateToFile(sha: string) {
           </Suspense>
           <!-- Below `lg`, the unified FileTreeDrawer replaces the inline per-group file tree. -->
           <FileTree
-            class="hidden min-h-0 flex-1 lg:block"
+            class="hidden min-h-0 flex-1 lg:flex"
             :store="store"
             :files="group.files"
             :notes="group.notes"
@@ -254,7 +260,7 @@ function navigateToFile(sha: string) {
       </aside>
 
       <div class="relative min-w-0 flex flex-col">
-        <!-- Fills the grid gap left of the diffs, the full row height (the aside itself only
+        <!-- Fills the grid gap between the aside and the diffs, the full row height (the aside itself only
              sticks). Dragging resizes every group's aside at once; a double-click resets. -->
         <div
           v-if="!collapsed"
@@ -262,7 +268,8 @@ function navigateToFile(sha: string) {
           aria-orientation="vertical"
           :aria-label="$t('group.resize')"
           :title="$t('group.resize')"
-          class="group/resize absolute inset-y-0 right-full hidden w-4 cursor-col-resize touch-none justify-center lg:flex"
+          class="group/resize absolute inset-y-0 hidden w-4 cursor-col-resize touch-none justify-center lg:flex"
+          :class="asideOnRight ? 'left-full' : 'right-full'"
           @pointerdown="onResizeDown"
           @dblclick="groupAsideWidth = null"
         >

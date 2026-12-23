@@ -4,6 +4,7 @@ import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue'
 import { useAppContext } from '../app-context'
 import SettingsModal from '../components/settings/SettingsModal.vue'
+import { SITE_ORIGIN } from '../constants'
 import { i18n } from '../i18n'
 import { settingsModalOpen } from '../state/settingsModal'
 import { useEmbedDark } from './dark'
@@ -14,7 +15,6 @@ import {
   keepToggleTab,
   mountTabPanel,
   setPanelOpenWidth,
-  SITE_ORIGIN,
   syncToggleTab,
   unmountTabPanel,
   watchLocation,

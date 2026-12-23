@@ -20,6 +20,7 @@ import { UPLOAD_SESSION_STORAGE_KEY } from '../composables/uploadSession'
 import { useDocumentTitle } from '../composables/useDocumentTitle'
 import { useRecentDiffs } from '../composables/useRecentDiffs'
 import { useRecentRepositories } from '../composables/useRecentRepositories'
+import { SITE_ORIGIN } from '../constants'
 import { formatTimeAgo } from '../i18n/time-ago'
 import { routeFromGithubUrl } from '../source-routes'
 
@@ -236,7 +237,7 @@ useDocumentTitle(() => t('landing.documentTitle'), ' - ')
             </div>
           </div>
           <div class="mt-auto flex gap-2">
-            <ActionButton href="https://pulls.review/pulls-review-github.user.js" icon="i-ph:download-duotone">
+            <ActionButton :href="`${SITE_ORIGIN}/pulls-review-github.user.js`" icon="i-ph:download-duotone">
               {{ $t('landing.installUserscript') }}
             </ActionButton>
             <ActionButton icon="i-ph:book-open-duotone" @click="guide = 'userscript'">
