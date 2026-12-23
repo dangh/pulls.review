@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
+import { SITE_ORIGIN } from '../../constants'
 import AppModal from '../AppModal.vue'
 import BookmarkletButton from './BookmarkletButton.vue'
 import ExternalLink from './ExternalLink.vue'
@@ -62,7 +63,7 @@ npx pulls.review --worktree  # uncommitted changes, new files included`
           <li>
             {{ $t('guide.userscript.install') }}
             <div class="mt-2 flex">
-              <ActionButton href="https://pulls.review/pulls-review-github.user.js" icon="i-ph:download-duotone">
+              <ActionButton :href="`${SITE_ORIGIN}/pulls-review-github.user.js`" icon="i-ph:download-duotone">
                 {{ $t('landing.installUserscript') }}
               </ActionButton>
             </div>

@@ -5,7 +5,8 @@
 // open (see `dark.ts` on why its classes are otherwise off limits); everything else
 // stays on `document.body` and elements inside it.
 
-export const SITE_ORIGIN = 'https://pulls.review'
+import { SITE_ORIGIN } from '../constants'
+
 export const PANEL_OPEN_CLASS = 'diffs-panel-open'
 export const TAB_ACTIVE_CLASS = 'diffs-tab-active'
 export const TAB_PANEL_ID = 'pulls-review-tab-panel'

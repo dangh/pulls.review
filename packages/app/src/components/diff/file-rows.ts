@@ -9,6 +9,15 @@ export interface FileRow {
   file?: FileChange
   /** Folder rows only: every file nested under it, for the folder-level checkbox. */
   files?: FileChange[]
+  /** Folder rows only: its children are left out of the rows. */
+  collapsed?: boolean
+}
+
+export interface FileRowsOptions {
+  /** Joins a chain of single-child folders into one row. */
+  flatten?: boolean
+  /** Decides per folder; every folder is open without it. */
+  isCollapsed?: (folder: { key: string, depth: number, files: FileChange[] }) => boolean
 }
 
 /**
@@ -17,7 +26,12 @@ export interface FileRow {
  * does, gathering the rest of its files in - while the list matches it one to one.
  * Missing paths have no place in that order, so they trail at the end.
  */
-export function fileRows(files: FileChange[], missing: string[], layout: FileListLayout): FileRow[] {
+export function fileRows(
+  files: FileChange[],
+  missing: string[],
+  layout: FileListLayout,
+  { flatten = true, isCollapsed }: FileRowsOptions = {},
+): FileRow[] {
   const leaves = [
     ...files.map(file => ({ path: file.path, file })),
     ...missing.map(path => ({ path, file: undefined })),
@@ -73,16 +87,37 @@ export function fileRows(files: FileChange[], missing: string[], layout: FileLis
       let prefix = `${pathPrefix}${key}/`
       while (tail.children.size === 1) {
         const [onlyKey, onlyChild] = [...tail.children.entries()][0]!
-        if (onlyChild.file || onlyChild.missing)
+        if (!flatten || onlyChild.file || onlyChild.missing)
           break
         name += `/${onlyChild.name}`
         tail = onlyChild
         prefix += `${onlyKey}/`
       }
-      result.push({ key: `folder:${prefix}`, depth, type: 'folder', name, files: collectFiles(tail) })
-      walk(tail, depth + 1, prefix)
+      const folderKey = `folder:${prefix}`
+      const folderFiles = collectFiles(tail)
+      const collapsed = isCollapsed?.({ key: folderKey, depth, files: folderFiles }) ?? false
+      result.push({ key: folderKey, depth, type: 'folder', name, files: folderFiles, collapsed })
+      if (!collapsed)
+        walk(tail, depth + 1, prefix)
     }
   }
   walk(root, 0, '')
   return result
+}
+
+/** The folders to pin over the top of the list when `first` is its first visible row. */
+export function stickyFolders(rows: FileRow[], first: number): FileRow[] {
+  const pinned: FileRow[] = []
+  // Each pinned folder covers one more row, so what counts is the first row still in view.
+  for (;;) {
+    const index = first + pinned.length
+    const depth = pinned.length
+    const row = rows[index]
+    if (!row || row.depth <= depth)
+      return pinned
+    const parent = rows.slice(0, index).findLast(candidate => candidate.type === 'folder' && candidate.depth === depth)
+    if (!parent)
+      return pinned
+    pinned.push(parent)
+  }
 }

@@ -1,5 +1,6 @@
 import type { Options as VueRouterOptions } from 'vue-router/unplugin'
 import { fileURLToPath } from 'node:url'
+import { siteOrigin } from './scripts/site-origin'
 
 /** `@pulls.review/core/*` resolves to its source entries so the app needs no core build step. */
 export const coreAlias = [
@@ -27,6 +28,7 @@ export function features(flags: { llm: boolean, embed: boolean, local?: boolean 
     'import.meta.env.PR_LLM': JSON.stringify(flags.llm),
     'import.meta.env.PR_EMBED': JSON.stringify(flags.embed),
     'import.meta.env.PR_LOCAL': JSON.stringify(flags.local ?? false),
+    'import.meta.env.PR_SITE_ORIGIN': JSON.stringify(siteOrigin),
   }
 }
 

@@ -2,11 +2,13 @@ import type { Credentials } from '@pulls.review/core/types'
 import { createGithubClient } from '@pulls.review/core/github'
 import { useLocalStorage } from '@vueuse/core'
 import { computed } from 'vue'
-import { SITE_ORIGIN } from './githubIntegration'
+import { SITE_ORIGIN } from '../constants'
 
 export const USERSCRIPT_URL = `${SITE_ORIGIN}/pulls-review-github.user.js`
 
 const REPO = 'antfu/pulls.review'
+/** The deployments below are upstream's, which say nothing about a self-hosted build. */
+const UPSTREAM_ORIGIN = 'https://pulls.review'
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000
 
 /**
@@ -21,7 +23,7 @@ export function useUserscriptUpdate(credentials: Credentials) {
   const check = useLocalStorage('diffs-embed:update-check', { at: 0, sha: '' })
   const updateAvailable = computed(() => !!installed && !!check.value.sha && !check.value.sha.startsWith(installed))
 
-  if (installed && Date.now() - check.value.at > CHECK_INTERVAL) {
+  if (installed && SITE_ORIGIN === UPSTREAM_ORIGIN && Date.now() - check.value.at > CHECK_INTERVAL) {
     createGithubClient(credentials)
       .request(`/repos/${REPO}/deployments?environment=Production&per_page=1`)
       .then(res => res.json() as Promise<{ sha: string }[]>)

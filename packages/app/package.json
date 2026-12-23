@@ -36,6 +36,7 @@
     "@iconify-json/twemoji": "catalog:icons",
     "@pierre/diffs": "catalog:frontend",
     "@pierre/theming": "catalog:frontend",
+    "@pierre/trees": "catalog:frontend",
     "@storybook/vue3-vite": "catalog:storybook",
     "@tanstack/vue-virtual": "catalog:frontend",
     "@types/node": "catalog:dev",

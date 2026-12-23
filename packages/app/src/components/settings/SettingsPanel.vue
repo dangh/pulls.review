@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AutoFetchFullFileSettingsSection from './AutoFetchFullFileSettingsSection.vue'
 import AutoRefreshSettingsSection from './AutoRefreshSettingsSection.vue'
+import DisplayOptionsSection from './DisplayOptionsSection.vue'
 import GithubTokenSettings from './GithubTokenSettings.vue'
 import LayoutSettingsSection from './LayoutSettingsSection.vue'
 import LlmSettingsSection from './LlmSettingsSection.vue'
@@ -42,6 +43,8 @@ const llmSetup = computed(() => resolveModel(props.llmSettings) !== undefined ||
 // Reka's own tabs rather than `LayoutTabs`: the GitHub and AI tabs carry a dot while unset.
 const tabs = computed(() => [
   { value: 'appearance', label: t('settings.tabs.appearance'), icon: 'i-ph:paint-brush-duotone' },
+  { value: 'diff', label: t('settings.tabs.diff'), icon: 'i-ph:git-diff-duotone' },
+  { value: 'tree', label: t('settings.tabs.tree'), icon: 'i-ph:tree-view-duotone' },
   { value: 'behavior', label: t('settings.tabs.behavior'), icon: 'i-ph:sliders-duotone' },
   { value: 'github', label: t('settings.tabs.github'), icon: 'i-ph:github-logo-duotone', attention: !props.githubTokenSet },
   { value: 'ai', label: t('settings.tabs.ai'), icon: 'i-ph:sparkle-duotone', attention: !llmSetup.value },
@@ -50,12 +53,12 @@ const tabs = computed(() => [
 
 <template>
   <TabsRoot v-model="tab" class="flex flex-col">
-    <TabsList class="relative flex items-center gap-1 border-b border-base px-2 pt2" :aria-label="$t('common.settings')">
+    <TabsList class="relative flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-base px-2 pt2" :aria-label="$t('common.settings')">
       <TabsTrigger
         v-for="item in tabs"
         :key="item.value"
         :value="item.value"
-        class="relative flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm color-muted outline-none transition -mb-px data-[state=active]:color-active hover:color-base focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        class="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm color-muted outline-none transition -mb-px data-[state=active]:color-active hover:color-base focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
         <span :class="item.icon" aria-hidden="true" />
         {{ item.label }}
@@ -72,6 +75,16 @@ const tabs = computed(() => [
       <LayoutSettingsSection />
       <div class="border-t border-base" />
       <SyntaxThemeSettingsSection />
+      <div class="border-t border-base" />
+      <DisplayOptionsSection section="fonts" />
+    </TabsContent>
+
+    <TabsContent value="diff" class="p4 outline-none data-[state=inactive]:hidden">
+      <DisplayOptionsSection section="diff" />
+    </TabsContent>
+
+    <TabsContent value="tree" class="p4 outline-none data-[state=inactive]:hidden">
+      <DisplayOptionsSection section="tree" />
     </TabsContent>
 
     <TabsContent value="behavior" class="flex flex-col gap-4 p4 outline-none data-[state=inactive]:hidden">

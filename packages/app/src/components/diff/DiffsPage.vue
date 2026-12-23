@@ -15,9 +15,12 @@ import { scrollToElement, scrollToFile } from '../../composables/scrollToFile'
 import { useDragResize } from '../../composables/useDragResize'
 import { autoRefresh } from '../../state/auto-refresh'
 import { CHAT_PANEL_DOCK_MIN_WIDTH } from '../../state/chat-panel'
+import { diffDisplay, fontDisplay } from '../../state/display-options'
 import { GROUP_SIDEBAR_MAX_RATIO, GROUP_SIDEBAR_MIN_WIDTH, groupSidebarWidth, isWide, showGroupSidebar } from '../../state/group-nav'
+import { treeIconSprite } from '../../state/tree-icons'
 import { chatDraftKey } from '../chat/chat-quotes'
 import GithubTokenRecovery from '../settings/GithubTokenRecovery.vue'
+import { displayStyles } from './diff-display'
 import { diffVirtualizerKey } from './diff-virtualizer'
 import DiffGroup from './DiffGroup.vue'
 import DiffGroupSidebar from './DiffGroupSidebar.vue'
@@ -211,6 +214,7 @@ const { resizing: resizingSidebar, onPointerDown: onSidebarResizeDown } = useDra
 
 const styles = computed(() => {
   return {
+    ...displayStyles(diffDisplay.value, fontDisplay.value),
     '--diffs-header-height': headerHeight.value ? `${headerHeight.value}px` : undefined,
   }
 })
@@ -232,6 +236,8 @@ function refreshFromBanner() {
     :style="styles"
   >
     <div>
+      <!-- eslint-disable-next-line vue/no-v-html - Pierre's own static sprite sheet -->
+      <div v-if="treeIconSprite" class="absolute h-0 w-0 overflow-hidden" aria-hidden="true" v-html="treeIconSprite" />
       <template v-if="isLoading && !diff">
         <div class="mxa max-w-500 w-full px-4 py-12">
           <slot name="loading">

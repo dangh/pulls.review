@@ -1,6 +1,6 @@
 import type { FileDiffMetadata } from '@pierre/diffs'
-import type { FileChange } from '@pulls.review/core/types'
-import { processFile } from '@pierre/diffs'
+import type { DiffSide, FileChange } from '@pulls.review/core/types'
+import { parseDiffFromFile, processFile } from '@pierre/diffs'
 
 export interface FullFileContents {
   old?: string
@@ -42,6 +42,40 @@ export function buildFileDiff(
         }
       : undefined,
   )
+}
+
+export interface DiffAnchor {
+  side: DiffSide
+  line: number
+}
+
+function shows(diff: FileDiffMetadata, { side, line }: DiffAnchor): boolean {
+  return diff.hunks.some((hunk) => {
+    const [start, count] = side === 'additions'
+      ? [hunk.additionStart, hunk.additionCount]
+      : [hunk.deletionStart, hunk.deletionCount]
+    return line >= start && line < start + count
+  })
+}
+
+/**
+ * `diff` without the lines that only changed their leading or trailing whitespace,
+ * re-diffed from the full contents (a patch can't be filtered). `diff` itself when a side
+ * is missing, or when hiding would take a line one of `anchors` (a thread or a note) sits on.
+ */
+export function withoutWhitespaceChanges(
+  diff: FileDiffMetadata,
+  contents: FullFileContents,
+  anchors: DiffAnchor[],
+): FileDiffMetadata {
+  if (contents.old === undefined || contents.new === undefined)
+    return diff
+  const filtered = parseDiffFromFile(
+    { name: diff.prevName ?? diff.name, contents: contents.old },
+    { name: diff.name, contents: contents.new },
+    { ignoreWhitespace: true, context: 3 },
+  )
+  return anchors.some(anchor => shows(diff, anchor) && !shows(filtered, anchor)) ? diff : filtered
 }
 
 /**

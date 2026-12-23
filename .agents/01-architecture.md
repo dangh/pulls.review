@@ -387,6 +387,13 @@ land later without a rewrite:
   and switched from the `LanguageMenu` icon in `NavControls`. Model-facing
   text (prompts, tool errors) and diagnostics that embed URLs/status codes
   stay English.
+- Display options (`state/display-options.ts`) are one valibot schema and one
+  sparse `diffs:display` localStorage value: only what the user changed is
+  stored, an invalid value reads as its default, and defaults keep the original
+  look. `components/diff/diff-display.ts` maps them to `@pierre/diffs` options;
+  the font size it sets in CSS and the virtualizer's `lineHeight` MUST agree.
+  The tree options mirror `@pierre/trees`, but the tree stays our own, since
+  that one can't host review checkboxes; only its icon sprite is used.
 - Settings (GitHub PAT, later model keys) and loading a pasted/uploaded diff
   are both modals/panels (`SettingsModal.vue`/`LoadDiffModal.vue` wrapping
   pure `*Panel.vue` content), triggered from `AppHeader.vue` — never routed
